@@ -1,104 +1,173 @@
-import React from "react";
+import { useId } from "react";
+import type { ReactNode } from "react";
+import { AlignLeft, CodeXml, Layers, X } from "lucide-react";
 import { urlFor } from "@/data/sanity";
-import { Project } from "@/types/portfolio";
-import Icon from "@/assets/svg/GitHub_Invertocat_White_Clearspace.svg";
+import type { PortfolioData, Project } from "@/types/portfolio";
+import githubIcon from "@/assets/svg/GitHub_Invertocat_White_Clearspace.svg";
 
 interface FolderCardProps {
   project: Project;
+  skills: PortfolioData["skills"];
 }
 
-const FolderCard: React.FC<FolderCardProps> = ({ project }) => {
+const actionClass = "folder-card-action inline-grid size-11 shrink-0 place-items-center rounded-xl border border-zinc-700/70 bg-zinc-900/70 text-zinc-300 transition-colors hover:border-zinc-500 hover:bg-zinc-700 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-halloween-orange";
+
+function normalizeSkillName(name: string) {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function findStackIcon(technology: string, skills: PortfolioData["skills"]) {
+  const name = normalizeSkillName(technology);
+  const available = skills
+    .filter(({ icon }) => icon)
+    .map((skill) => ({ name: normalizeSkillName(skill.name), icon: skill.icon }));
+
+  if (/\breact[ -]+native\b/.test(name)) {
+    const react = available.find((skill) => skill.name === "react");
+    if (react) return react.icon;
+  }
+
+  return available
+    .filter((skill) => skill.name && name.includes(skill.name))
+    .sort((a, b) => b.name.length - a.name.length)[0]?.icon;
+}
+
+function FolderCardPopover({ label, icon, children }: {
+  label: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const titleId = `${id}-title`;
+
   return (
-    <div className="group relative w-full h-full items-center min-h-112.5 bg-[#18181b] rounded-3xl overflow-hidden transition-transform duration-300 hover:-translate-y-3 hover:will-change-transform flex flex-col border border-zinc-800/50">
-      {/* Background Image Area */}
-      <div className="relative items-center w-full aspect-video shrink-0 bg-neutral-900 overflow-hidden">
-        <div className="p-2 overflow-hidden w-full h-full ">
+    <>
+      <button
+        type="button"
+        className={actionClass}
+        aria-label={label}
+        aria-haspopup="dialog"
+        popoverTarget={id}
+      >
+        {icon}
+      </button>
+      <dialog
+        id={id}
+        popover="auto"
+        aria-labelledby={titleId}
+        className="folder-card-popover overscroll-contain rounded-2xl border border-zinc-700 bg-[#222225] px-4 pb-4 text-zinc-100 shadow-2xl shadow-black/50"
+        onMouseDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
+        onKeyUp={(event) => event.stopPropagation()}
+      >
+        <div className="sticky top-0 flex items-center justify-between gap-2 border-b border-zinc-700/70 bg-[#222225]">
+          <p id={titleId} className="font-lexend text-sm font-semibold">{label}</p>
+          <button
+            type="button"
+            aria-label={`Close ${label.toLowerCase()}`}
+            popoverTarget={id}
+            popoverTargetAction="hide"
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-zinc-400 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-halloween-orange"
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="pt-3 font-lexend text-sm text-zinc-300">{children}</div>
+      </dialog>
+    </>
+  );
+}
+
+export default function FolderCard({ project, skills }: FolderCardProps) {
+  const technologies = project.technologies ?? [];
+
+  return (
+    <article className="@container isolate flex w-full min-w-0 flex-col overflow-hidden rounded-[1.65rem] border border-white/10 bg-[#101012] p-1.5 shadow-[0_12px_28px_#0004] transition-colors hover:border-zinc-600/70 md:h-[88%]">
+      <div className="grid grow grid-cols-1 grid-rows-[auto_1fr] overflow-hidden rounded-[1.25rem] md:grid-rows-[1fr_1fr]">
+        <div className="relative aspect-video md:aspect-auto">
           <img
             src={urlFor(project.project_image).url()}
             alt={project.name}
-            className="overflow-hidden m-auto w-full h-full rounded-t-2xl object-cover opacity-90"
+            className="absolute inset-0 size-full scale-[0.995] rounded-[1.25rem] object-cover opacity-90 md:static"
           />
-        </div>
-        <div className="absolute inset-0 bg-linear-to-t from-[#18181b]/50 via-transparent to-transparent opacity-70" />
-
-        {/* Project Type on Top Right */}
-        <div className="absolute top-4 right-4 z-10">
-          <span className="inline-block px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-semibold text-white uppercase tracking-widest shadow-lg">
+          <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
+          <span className="absolute top-2 right-2 max-w-[calc(100%-1rem)] rounded-full border border-white/10 bg-black/65 px-2.5 py-1 font-lexend text-[10px] font-semibold tracking-widest wrap-anywhere text-white uppercase backdrop-blur-md md:top-3 md:right-3 md:max-w-[calc(100%-1.5rem)] md:px-3">
             {project.type}
           </span>
         </div>
 
-        {/* Folder tab SVG overlay positioned exactly at the bottom of the image area */}
-        <svg
-          className="absolute -bottom-1 -left-1 w-[calc(100%+4px)] h-12 md:h-16 text-[#18181b] z-20 pointer-events-none drop-shadow-[0_-5px_5px_rgba(0,0,0,0.5)]"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-        >
-          {/* Smooth custom folder tab path */}
-          <path
-            d="M 0,105 L 0,0 C 20,0 35,0 42,0 C 48,0 52,70 60,70 L 100,70 L 100,105 Z"
-            className="fill-current"
-          />
-        </svg>
-      </div>
-
-      {/* Main Folder Body */}
-      <div className="relative w-full z-20 grow bg-[#18181b] flex flex-col pt-2 px-6 pb-6 rounded-b-3xl -mt-px">
-        <div className="flex flex-col grow w-full mt-2">
-          {/* Header - Name and Year */}
-          <div className="flex justify-between items-start mb-4">
-            <p className="text-white text-lg font-bold leading-tight tracking-wide font-lexend wrap-break-word max-w-[75%]">
-              {project.name}
-            </p>
-            <p className="text-zinc-500 text-xs font-lexend tracking-widest whitespace-nowrap mt-1">
-              {project.year}
-            </p>
-          </div>
-
-          {/* Description Area */}
-          <div className="mb-8 relative group/desc">
-            <p className="text-zinc-400 text-sm font-lexend leading-relaxed line-clamp-3">
-              {project.description}
-            </p>
-            {/* Full description popover on hover */}
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full opacity-0 invisible group-hover/desc:opacity-100 group-hover/desc:visible bg-rich-black z-30 transition-all duration-300 p-3 -m-3 rounded-lg shadow-2xl border border-halloween-orange/60">
-              <p className="text-zinc-300 text-sm font-lexend leading-relaxed">
-                {project.description}
-              </p>
-            </div>
-          </div>
-
-          {/* Footer area pushed to bottom */}
-          <div className="mt-auto flex flex-col gap-5">
-            {/* Technologies Tags */}
-            <div className="flex flex-wrap gap-2">
-              {project.technologies.map((tech, i) => (
-                <span
-                  key={i}
-                  className="px-2.5 py-1 text-[10px] font-bold text-zinc-300 border border-zinc-700/50 rounded bg-zinc-800/50 capitalize tracking-wider"
-                >
-                  {tech}
-                </span>
-              ))}
-            </div>
-
-            {/* Action Button */}
-            <a
-              href={project.repository}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group/btn flex items-center justify-center gap-2 w-full py-3 bg-zinc-900 border border-zinc-700/50 hover:border-halloween-orange hover:bg-halloween-orange/10 rounded-xl transition-all duration-300"
+        <div className="relative z-10 -mt-[calc(var(--folder-tab-height)+var(--folder-face-lift))] flex flex-col [--folder-tab-height:clamp(2rem,12cqi,3.5rem)] [--folder-face-lift:clamp(0.375rem,2cqi,0.75rem)] md:min-h-24 md:[--folder-tab-height:4rem] md:[--folder-face-lift:0.75rem]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none relative h-(--folder-tab-height) shrink-0 text-[#222225]"
+          >
+            {/* Keep the corner radii fixed as the middle slope scales. */}
+            <div className="absolute inset-y-0 left-0 w-[38%] rounded-tl-xl bg-current" />
+            <div className="absolute inset-x-0 -bottom-1 top-[55%] rounded-tr-xl bg-current" />
+            <svg
+              className="absolute top-0 left-[calc(38%-2px)] h-full w-[16%] fill-current"
+              viewBox="0 0 100 40"
+              preserveAspectRatio="none"
             >
-              <img src={Icon} alt="GitHub Icon" className="w-5 h-5 opacity-80 group-hover/btn:opacity-100 transition-opacity" />
-              <span className="text-zinc-200 text-sm font-semibold tracking-wide">
-                View Source Code
+              <path d="M0 0H10C38 0 62 22 90 22H100V40H0Z" />
+            </svg>
+          </div>
+
+          <div className="relative flex grow flex-col justify-between gap-5 bg-[#222225] px-[clamp(0.5rem,4cqi,1rem)] pb-4 max-md:min-h-[clamp(9.5rem,45cqi,12rem)] md:gap-3 md:px-5">
+            <h2 className="font-special-gothic text-[clamp(1rem,5.2cqi,1.125rem)] font-normal leading-tight tracking-widest wrap-anywhere text-white md:text-lg">
+              {project.name}
+            </h2>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 md:items-end md:gap-x-3">
+              <span className="font-special-gothic text-[clamp(1.125rem,6.5cqi,1.5rem)] leading-tight font-semibold tracking-wider text-zinc-100 tabular-nums md:text-2xl md:leading-11">
+                {project.year} <span className="font-lexend font-normal text-xs tracking-tight">Year</span>
               </span>
-            </a>
+              <div className="folder-card-actions ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 md:gap-1.5">
+                <FolderCardPopover label="Description" icon={<AlignLeft size={18} aria-hidden="true" />}>
+                  <p className="leading-relaxed whitespace-pre-line wrap-break-word">
+                    {project.description || "No description available."}
+                  </p>
+                </FolderCardPopover>
+
+                <FolderCardPopover label="Tech stack" icon={<Layers size={18} aria-hidden="true" />}>
+                  {technologies.length > 0 ? (
+                    <ul className="flex flex-wrap gap-2">
+                      {technologies.map((technology, index) => {
+                        const icon = findStackIcon(technology, skills);
+                        return (
+                          <li
+                            key={`${technology}-${index}`}
+                            className="inline-flex max-w-full items-center gap-2 rounded-full border border-zinc-600/70 bg-zinc-800 px-2.5 py-1.5 text-xs font-medium wrap-anywhere text-zinc-100"
+                          >
+                            {icon ? (
+                              <img src={urlFor(icon).url()} alt="" className="size-4 shrink-0 object-cover" />
+                            ) : (
+                              <CodeXml size={16} className="shrink-0 text-zinc-400" aria-hidden="true" />
+                            )}
+                            {technology}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p>No technologies listed.</p>
+                  )}
+                </FolderCardPopover>
+
+                <a
+                  href={project.repository}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open ${project.name} on GitHub (opens in a new tab)`}
+                  className={actionClass}
+                >
+                  <img src={githubIcon} alt="" className="size-7" />
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
-};
-
-export default FolderCard;
+}

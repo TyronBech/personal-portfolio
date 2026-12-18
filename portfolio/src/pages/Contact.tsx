@@ -18,7 +18,7 @@ function Contact({ data }: ContactProps): React.JSX.Element {
   return (
     <div
       id="contact"
-      className="relative w-screen flex flex-col items-center justify-center px-6 py-24"
+      className="relative w-screen overflow-clip flex flex-col items-center justify-center px-6 py-24"
     >
       {/* Halloween Components */}
       {activeTheme === "halloween" && (
