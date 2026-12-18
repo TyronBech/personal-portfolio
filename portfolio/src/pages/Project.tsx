@@ -39,7 +39,7 @@ const responsive = {
     slidesToSlide: 1,
   },
   mobile: {
-    breakpoint: { max: 768, min: 0 },
+    breakpoint: { max: 767, min: 0 },
     items: 1,
     slidesToSlide: 1,
   },
@@ -48,6 +48,7 @@ const responsive = {
 function Project({ data }: DataProps): React.JSX.Element {
   const [isRendered, setIsRendered] = useState(false);
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+  const [isCarouselFocused, setIsCarouselFocused] = useState(false);
 
   const sortedProjects = useMemo(
     () =>
@@ -73,20 +74,26 @@ function Project({ data }: DataProps): React.JSX.Element {
         viewport={{ once: true, margin: "-100px" }}
         onAnimationComplete={() => setIsRendered(true)}
         style={isRendered ? undefined : { willChange: "opacity" }}
-        className="w-full max-w-[97%] mx-auto px-4 md:px-8 z-10"
+        className="z-10 mx-auto w-full max-w-lg px-2 md:max-w-[97%] md:px-8"
       >
         {sortedProjects.length > 0 && (
           <div
             className="relative"
             onMouseEnter={() => setIsCarouselPaused(true)}
             onMouseLeave={() => setIsCarouselPaused(false)}
+            onFocus={() => setIsCarouselFocused(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setIsCarouselFocused(false);
+              }
+            }}
           >
-            <div className="absolute left-0 top-0 h-full w-3 md:w-12 z-10 pointer-events-none bg-linear-to-r from-rich-black via-rich-black/50 to-transparent" />
-            <div className="absolute right-0 top-0 h-full w-3 md:w-12 z-10 pointer-events-none bg-linear-to-l from-rich-black via-rich-black/50 to-transparent" />
+            <div className="pointer-events-none absolute top-0 left-0 z-10 hidden h-full w-12 bg-linear-to-r from-rich-black via-rich-black/50 to-transparent md:block" />
+            <div className="pointer-events-none absolute top-0 right-0 z-10 hidden h-full w-12 bg-linear-to-l from-rich-black via-rich-black/50 to-transparent md:block" />
             <Carousel
               responsive={responsive}
               infinite={true}
-              autoPlay={isRendered && !isCarouselPaused}
+              autoPlay={isRendered && !isCarouselPaused && !isCarouselFocused}
               autoPlaySpeed={4000}
               pauseOnHover={true}
               keyBoardControl={true}
@@ -94,7 +101,7 @@ function Project({ data }: DataProps): React.JSX.Element {
               transitionDuration={500}
               containerClass="carousel-container"
               arrows={false}
-              itemClass="px-3 pb-8"
+              itemClass="flex px-2 pb-5 md:block md:px-3 md:pb-8"
               showDots={true}
               renderDotsOutside={true}
               dotListClass="custom-dot-list-style"
@@ -109,9 +116,9 @@ function Project({ data }: DataProps): React.JSX.Element {
                       ? undefined
                       : { willChange: "transform, opacity" }
                   }
-                  className="h-full w-full mx-auto"
+                  className="mx-auto flex w-full min-w-0 md:block md:h-full"
                 >
-                  <FolderCard project={project} />
+                  <FolderCard project={project} skills={data?.skills ?? []} />
                 </motion.div>
               ))}
             </Carousel>

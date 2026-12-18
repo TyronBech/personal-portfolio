@@ -52,6 +52,46 @@ body {
   border-color: #FC4C02 !important;
 }
 
+.react-multi-carousel-item[aria-hidden="true"] .folder-card-actions {
+  interactivity: inert;
+}
+
+.folder-card-action:has(+ dialog:popover-open) {
+  background-color: var(--color-zinc-700);
+  border-color: var(--color-zinc-500);
+  color: white;
+}
+
+.folder-card-popover {
+  --folder-popover-width: min(20rem, calc(100% - 2rem));
+  --folder-popover-gap: 0.625rem;
+  width: var(--folder-popover-width);
+  max-height: min(16rem, calc(100dvh - 2rem));
+  margin: auto;
+}
+
+@supports (bottom: anchor(top)) and (position-anchor: auto) {
+  .folder-card-popover {
+    position-anchor: auto;
+    inset: auto;
+    left: clamp(1rem, calc(anchor(center) - var(--folder-popover-width) / 2), calc(100% - var(--folder-popover-width) - 1rem));
+    bottom: calc(anchor(top) + var(--folder-popover-gap));
+    margin: 0;
+    position-try-fallbacks: --folder-popover-below, --folder-popover-viewport;
+  }
+}
+
+@position-try --folder-popover-below {
+  top: calc(anchor(bottom) + var(--folder-popover-gap));
+  bottom: auto;
+}
+
+@position-try --folder-popover-viewport {
+  top: 1rem;
+  bottom: 1rem;
+  align-self: center;
+}
+
 @keyframes marquee-left {
   from { transform: translate3d(0, 0, 0); }
   to   { transform: translate3d(calc(-1 * var(--marquee-offset)), 0, 0); }
