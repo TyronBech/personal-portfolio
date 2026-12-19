@@ -91,9 +91,6 @@ export default function FolderCard({ project, skills }: FolderCardProps) {
             className="absolute inset-0 size-full scale-[0.995] rounded-[1.25rem] object-cover opacity-90 md:static"
           />
           <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
-          <span className="absolute top-2 right-2 max-w-[calc(100%-1rem)] rounded-full border border-white/10 bg-black/65 px-2.5 py-1 font-lexend text-[10px] font-semibold tracking-widest wrap-anywhere text-white uppercase backdrop-blur-md md:top-3 md:right-3 md:max-w-[calc(100%-1.5rem)] md:px-3">
-            {project.type}
-          </span>
         </div>
 
         <div className="relative z-10 -mt-[calc(var(--folder-tab-height)+var(--folder-face-lift))] flex flex-col [--folder-tab-height:clamp(2rem,12cqi,3.5rem)] [--folder-face-lift:clamp(0.375rem,2cqi,0.75rem)] md:min-h-24 md:[--folder-tab-height:4rem] md:[--folder-face-lift:0.75rem]">
@@ -114,9 +111,14 @@ export default function FolderCard({ project, skills }: FolderCardProps) {
           </div>
 
           <div className="relative flex grow flex-col justify-between gap-5 bg-[#222225] px-[clamp(0.5rem,4cqi,1rem)] pb-4 max-md:min-h-[clamp(9.5rem,45cqi,12rem)] md:gap-3 md:px-5">
-            <h2 className="font-special-gothic text-[clamp(1rem,5.2cqi,1.125rem)] font-normal leading-tight tracking-widest wrap-anywhere text-white md:text-lg">
-              {project.name}
-            </h2>
+            <div className="div">
+              <h2 className="font-special-gothic text-[clamp(1rem,5.2cqi,1.125rem)] font-normal leading-tight tracking-widest wrap-anywhere text-white md:text-lg">
+                {project.name}
+              </h2>
+              <span className="font-lexend text-sm font-medium tracking-normal text-zinc-600">
+                {project.type}
+              </span>
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 md:items-end md:gap-x-3">
               <span className="font-special-gothic text-[clamp(1.125rem,6.5cqi,1.5rem)] leading-tight font-semibold tracking-wider text-zinc-100 tabular-nums md:text-2xl md:leading-11">
