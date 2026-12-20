@@ -109,9 +109,9 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
   };
 
   const suggestedPrompts = [
-    `Tell me about ${displayName}'s skills`,
-    "What projects have you built?",
-    "Are you open to contract roles?",
+    `What are ${displayName}'s core technical skills?`,
+    `What projects has ${displayName} built?`,
+    `How can I contact ${displayName} for opportunities?`,
   ];
 
   return (
@@ -149,7 +149,7 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
 
       {/* Floating Chat Window */}
       <div
-        className={`fixed bottom-24 right-6 w-96 h-[520px] max-w-[calc(100vw-3rem)] max-h-[calc(100vh-8rem)] bg-rich-black/95 backdrop-blur-md border border-halloween-orange/20 rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.6)] flex flex-col overflow-hidden font-lexend z-50 transition-all duration-300 origin-bottom-right ${
+        className={`fixed bottom-24 right-6 w-96 h-130 max-w-[calc(100vw-3rem)] max-h-[calc(100vh-8rem)] bg-rich-black/95 backdrop-blur-md border border-halloween-orange/20 rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.6)] flex flex-col overflow-hidden font-lexend z-50 transition-all duration-300 origin-bottom-right ${
           isOpen
             ? "opacity-100 scale-100 translate-y-0"
             : "opacity-0 scale-75 translate-y-10 pointer-events-none"
@@ -174,10 +174,10 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
             </div>
             <div>
               <h3 className="font-semibold text-sm tracking-wide">
-                Tyron's Alter-Ego
+                Tyron's AI Assistant
               </h3>
               <p className="text-[10px] text-zinc-400">
-                Online | Powered by Gemini 3.5 Flash
+                Online | Powered by Gemini
               </p>
             </div>
           </div>
@@ -206,11 +206,10 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
               )}
               <div>
                 <h4 className="font-medium text-white text-sm">
-                  Hello visitor!
+                  Hey There!
                 </h4>
-                <p className="text-xs text-zinc-400 mt-1 max-w-[240px] leading-relaxed">
-                  I'm the interactive AI clone of {displayName}. Ask me about
-                  skills, projects, or background!
+                <p className="text-xs text-zinc-400 mt-1 max-w-60 leading-relaxed">
+                  I'm {displayName}'s AI assistant. Ask about his projects and skills, or reach out for dev & capstone advice!
                 </p>
               </div>
               <div className="w-full pt-2 space-y-2">
@@ -284,7 +283,7 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={loading}
-            placeholder={loading ? "Thinking..." : "Ask me something..."}
+            placeholder={loading ? "Thinking..." : "Ask about Tyron's work or dev advice..."}
             className="flex-1 bg-[#2a2b2e] text-white border border-zinc-800 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-halloween-orange focus:ring-1 focus:ring-halloween-orange placeholder-zinc-500 disabled:opacity-50 transition-all"
           />
           <button
