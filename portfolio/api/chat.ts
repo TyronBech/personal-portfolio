@@ -183,9 +183,9 @@ ${experienceMarkdown}
     const resolvedInstruction = instructionTemplate.replace(/{{profileName}}/g, profileName);
     const systemInstruction = `${resolvedInstruction}\n\n${aiKnowledgeBase}`;
 
-    // Standard model name for the 3.5 Flash iteration in SDK is "gemini-3.5-flash"
+    // Get the generative model
     const model = genAI.getGenerativeModel({
-      model: "gemini-3.5-flash",
+      model: "gemini-helium",
       systemInstruction: systemInstruction,
     });
 
