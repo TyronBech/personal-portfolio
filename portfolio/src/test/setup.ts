@@ -60,6 +60,7 @@ vi.mock('framer-motion', () => {
 
   return {
     motion: {
+      a: motionComponent('a'),
       div: motionComponent('div'),
       h1: motionComponent('h1'),
       p: motionComponent('p'),
