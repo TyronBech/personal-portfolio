@@ -2,6 +2,10 @@ import React, { useState, useRef, useEffect } from "react";
 import { MessageSquare, X, Send, Sparkles, AlertCircle } from "lucide-react";
 import type { Content } from "@google/generative-ai";
 
+const CHAT_REQUEST_TIMEOUT_MS = 35_000;
+const CHAT_TIMEOUT_MESSAGE = "The assistant took too long to respond. Please try again.";
+const CHAT_FAILURE_MESSAGE = "The assistant couldn't respond. Please try again.";
+
 const formatMessageText = (text?: string) => {
   if (!text) return null;
   const parts = text.split(/\*\*([^*]+)\*\*/g);
@@ -59,11 +63,15 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
 
     setMessages((prev) => [...prev, userMessage]);
 
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), CHAT_REQUEST_TIMEOUT_MS);
+
     try {
       // 2. Query the serverless Vercel function
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           message: userText,
           history: currentHistory,
@@ -71,15 +79,14 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(
-          errorData.error || "Failed to communicate with portfolio assistant.",
-        );
+        const errorData = await response.json().catch(() => null);
+        const fallback = response.status === 504 ? CHAT_TIMEOUT_MESSAGE : CHAT_FAILURE_MESSAGE;
+        throw new Error(typeof errorData?.error === "string" ? errorData.error : fallback);
       }
 
       const data = await response.json();
 
-      if (data.response) {
+      if (typeof data?.response === "string" && data.response.trim()) {
         // 3. Append model's response using standard role/parts format
         setMessages((prev) => [
           ...prev,
@@ -89,16 +96,18 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
         throw new Error("Empty response received from the assistant.");
       }
     } catch (err: unknown) {
-      console.error("Chat Error:", err);
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.";
+      let errorMessage = CHAT_FAILURE_MESSAGE;
+      if (controller.signal.aborted) {
+        errorMessage = CHAT_TIMEOUT_MESSAGE;
+      } else if (err instanceof Error && !(err instanceof TypeError || err instanceof SyntaxError)) {
+        errorMessage = err.message;
+      }
       setError(errorMessage);
       // Remove the last user message from UI list so they can retry sending it
       setMessages((prev) => prev.slice(0, -1));
       setInput(userText); // Restore input text
     } finally {
+      clearTimeout(deadline);
       setLoading(false);
     }
   };
@@ -264,7 +273,7 @@ export const ChatBot: React.FC<ChatBotProps> = ({ ownerName, aboutImageUrl }) =>
 
           {/* Error Message Box */}
           {error && (
-            <div className="flex items-center gap-2 bg-red-950/40 border border-red-500/20 text-red-300 text-xs p-3 rounded-xl">
+            <div role="alert" className="flex items-center gap-2 bg-red-950/40 border border-red-500/20 text-red-300 text-xs p-3 rounded-xl">
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
               <span>{error}</span>
             </div>

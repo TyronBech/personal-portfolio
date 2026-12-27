@@ -1,6 +1,29 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { GoogleGenerativeAI, Content } from "@google/generative-ai";
+import { setTimeout as delay } from "node:timers/promises";
+import { GoogleGenerativeAI, GoogleGenerativeAIFetchError } from "@google/generative-ai";
+import type { ChatSession, Content } from "@google/generative-ai";
 import { createClient } from "@sanity/client";
+
+const CHAT_TIMEOUT_MS = 30_000;
+const RETRYABLE_GEMINI_STATUSES = new Set([500, 502, 503, 504]);
+
+async function sendToGemini(chat: ChatSession, message: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+
+  try {
+    return await chat.sendMessage(message, { signal });
+  } catch (error) {
+    if (!(error instanceof GoogleGenerativeAIFetchError) ||
+        error.status === undefined || !RETRYABLE_GEMINI_STATUSES.has(error.status)) {
+      throw error;
+    }
+
+    console.warn("Retrying Gemini chat request", { status: error.status });
+    await delay(500 + Math.random() * 250, undefined, { signal });
+    signal.throwIfAborted();
+    return chat.sendMessage(message, { signal });
+  }
+}
 
 interface RequestBody {
   message: string;
@@ -22,17 +45,6 @@ interface SanityExperience {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // 1. Initialize Sanity Client with fallback
-  const sanity = createClient({
-    projectId: process.env.SANITY_PROJECT_ID || "ubpspdu3",
-    dataset: process.env.SANITY_DATASET || "production",
-    useCdn: true,
-    apiVersion: "2023-01-01",
-  });
-
-  // 2. Initialize Gemini AI Client
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
-
   // Enable simple CORS headers for local/cross-origin development if needed
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -48,7 +60,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .json({ error: "Method not allowed. Only POST requests are supported." });
   }
 
-  const { message, history } = req.body as RequestBody;
+  const { message, history } = (req.body ?? {}) as Partial<RequestBody>;
 
   if (!message || typeof message !== "string") {
     return res
@@ -58,7 +70,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
   }
 
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     console.error(
       "Backend Error: GEMINI_API_KEY is not set in environment variables.",
     );
@@ -70,8 +83,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
   }
 
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  let stage: "portfolio context" | "Gemini" = "portfolio context";
+
   try {
-    // 3. Dynamic Ingestion: Query all relevant text content from Sanity using aliasing for schema differences
+    const sanity = createClient({
+      projectId: process.env.SANITY_PROJECT_ID || "ubpspdu3",
+      dataset: process.env.SANITY_DATASET || "production",
+      useCdn: true,
+      apiVersion: "2023-01-01",
+    });
+
+    // Query the portfolio context using aliases for schema differences.
     const sanityData = await sanity.fetch<{
       profile: {
         name: string | null;
@@ -104,7 +128,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       "chatbot": *[_type == "chatbot"][0]{
         "systemInstruction": coalesce(systemInstruction, instruction)
       }
-    }`);
+    }`, {}, { signal: controller.signal });
 
     // 4. Data Serialization: Clean, robust conversion to Markdown structure
     const profileName = sanityData.profile?.name || "the portfolio owner";
@@ -183,7 +207,8 @@ ${experienceMarkdown}
     const resolvedInstruction = instructionTemplate.replace(/{{profileName}}/g, profileName);
     const systemInstruction = `${resolvedInstruction}\n\n${aiKnowledgeBase}`;
 
-    // Get the generative model
+    stage = "Gemini";
+    const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({
       model: "gemini-helium",
       systemInstruction: systemInstruction,
@@ -203,39 +228,46 @@ ${experienceMarkdown}
       history: safeHistory,
     });
 
-    const result = await chat.sendMessage(message);
+    const result = await sendToGemini(chat, message, controller.signal);
     const responseText = result.response.text();
 
     return res.status(200).json({ response: responseText });
   } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    console.error("API handler failed:", error);
+    const status = error instanceof GoogleGenerativeAIFetchError ? error.status : undefined;
+    const timedOut = controller.signal.aborted;
+    console.error("Chat request failed", { stage, status, timedOut });
 
-    let userFriendlyError = "An unexpected error occurred while communicating with the AI backend.";
-    const status = (error && typeof error === "object" && "status" in error) ? (error as { status: unknown }).status : undefined;
-
-    const isQuota = status === 429 || 
-                    errorMessage.includes("429") || 
-                    errorMessage.toLowerCase().includes("quota") || 
-                    errorMessage.toLowerCase().includes("rate limit") ||
-                    errorMessage.toLowerCase().includes("too many requests");
-
-    const isTokenLimit = errorMessage.toLowerCase().includes("token") || 
-                         errorMessage.toLowerCase().includes("limit exceeded") || 
-                         errorMessage.toLowerCase().includes("context window") || 
-                         errorMessage.toLowerCase().includes("max tokens");
-
-    if (isQuota) {
-      userFriendlyError = "You have hit the AI model's rate limit or daily quota. Please wait a moment and try again.";
-    } else if (isTokenLimit) {
-      userFriendlyError = "The conversation exceeds the model's token limit. Please refresh to clear history and try again with a shorter message.";
-    } else if (status === 404 || errorMessage.includes("404") || errorMessage.toLowerCase().includes("not found")) {
-      userFriendlyError = "The requested AI model is currently unavailable. Please contact the administrator.";
+    if (timedOut) {
+      return res.status(504).json({
+        error: "The assistant took too long to respond. Please try again.",
+      });
+    }
+    if (status === 429) {
+      return res.status(429).json({
+        error: "The assistant has reached its rate limit or daily quota. Please try again later.",
+      });
+    }
+    if (status !== undefined && RETRYABLE_GEMINI_STATUSES.has(status)) {
+      return res.status(503).json({
+        error: "The assistant is temporarily unavailable. Please try again shortly.",
+      });
+    }
+    if (status === 404) {
+      return res.status(502).json({
+        error: "The requested AI model is currently unavailable. Please contact the administrator.",
+      });
+    }
+    if (status === 400 && error instanceof Error &&
+        /context window|token count|too many tokens|max(?:imum)? (?:number of )?tokens/i.test(error.message)) {
+      return res.status(400).json({
+        error: "The conversation exceeds the model's token limit. Please refresh and try a shorter message.",
+      });
     }
 
     return res.status(500).json({
-      error: userFriendlyError,
-      details: errorMessage,
+      error: "The assistant couldn't respond. Please try again.",
     });
+  } finally {
+    clearTimeout(deadline);
   }
 }
